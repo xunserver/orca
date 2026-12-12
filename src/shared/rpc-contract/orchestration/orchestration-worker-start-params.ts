@@ -72,7 +72,10 @@ export const WorkerStartParams = lazyZodSchema(() =>
           message: '--task and --spec are mutually exclusive'
         })
       }
-      if (params.forkFrom && (params.terminal || params.on || params.retryOf || params.model || params.effort)) {
+      if (
+        params.forkFrom &&
+        (params.terminal || params.on || params.retryOf || params.model || params.effort)
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['forkFrom'],

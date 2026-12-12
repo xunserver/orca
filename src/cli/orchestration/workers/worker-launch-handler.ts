@@ -44,13 +44,17 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
     const forkFrom = getPresentStringFlag(flags, 'fork-from')
     if (model || effort || forkFrom) {
       const status = await client.call<RuntimeStatus>('status.get')
-      if (forkFrom && !status.result.capabilities?.includes(ORCHESTRATION_WORKER_FORK_FROM_RUNTIME_CAPABILITY)) {
+      if (
+        forkFrom &&
+        !status.result.capabilities?.includes(ORCHESTRATION_WORKER_FORK_FROM_RUNTIME_CAPABILITY)
+      ) {
         throw new RuntimeClientError(
           'incompatible_runtime',
           'The connected Orca runtime does not support worker-start --fork-from. Update or restart Orca and try again.'
         )
       }
-      if ((model || effort) &&
+      if (
+        (model || effort) &&
         !status.result.capabilities?.includes(
           ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY
         )

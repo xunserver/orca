@@ -7,6 +7,8 @@ import { getStructuredAgentSessionHost } from '../../../../../../native-chat/age
 import { admitStructuredAgentSessionFork } from '../../../../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-source'
 import { startingDispatchCreator } from '../../runs/dispatch-creator'
 import { chatPersonOf } from '../../../../../../bots/team-share/chat-tab-person'
+import { readBotConversationActsFor } from '../../../../../../bots/bot-conversation-acts-for'
+import { createChatOrcaSessionIdResolver } from '../../../../../orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { isOrcaSessionId, parseOrcaSessionAddress } from '../../../../../../../shared/agent-session/identity/orca-session-address'
 import { isRootAgentJournalItem } from '../../../../../../../shared/agent-session/journal/agent-session-journal-producer'
 import { agentSessionCurrentContextRows, agentSessionContextFloorSequence } from '../../../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
@@ -39,7 +41,10 @@ export async function prepareWorkerForkStart(
     refuse('--fork-from is currently available to the local owner only.')
   }
   const creator = startingDispatchCreator(runtime, params.from, orchestrationCaller, callerScope)
-  if (creator.starter !== 'owner' || (creator.kind !== 'system' && creator.turnSource === 'connector')) {
+  if (
+    creator.starter !== 'owner' ||
+    (creator.kind !== 'system' && creator.turnSource === 'connector')
+  ) {
     refuse('--fork-from requires an owner-controlled coordinator.')
   }
   const sessionId = parseOrcaSessionAddress(params.forkFrom) ?? params.forkFrom
@@ -52,6 +57,13 @@ export async function prepareWorkerForkStart(
   if (!host || !record || chatPersonOf(runtime, runtime.bots.list(), sessionId).starter !== 'owner') {
     refuse('The source chat is not available to this coordinator.')
   }
+  const sourceOwner = readBotConversationActsFor(
+    runtime,
+    createChatOrcaSessionIdResolver()(sessionId)
+  )
+  if (sourceOwner?.listHolder && sourceOwner.listHolder !== 'owner') {
+    refuse('The source chat is not available to this coordinator.')
+  }
   const agent = record.provider
   if (agent !== 'claude' && agent !== 'codex') {
     refuse('--fork-from currently supports native Claude and Codex chat sessions.')
@@ -59,22 +71,49 @@ export async function prepareWorkerForkStart(
   if (params.agent && params.agent !== agent) {
     refuse('--agent must match the source chat when using --fork-from.')
   }
-  if (record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID || record.location.wslDistro !== null || record.location.workspaceKind !== 'git-worktree') {
+  if (
+    record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    record.location.wslDistro !== null ||
+    record.location.workspaceKind !== 'git-worktree'
+  ) {
     refuse('--fork-from currently requires a local native git worktree.')
   }
   const support = agentChatPermissionModes(agent)
-  const permissionMode = support && savedChatPermissionMode(support, record.permissionMode ?? record.options?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID])
-  if (!permissionMode || (permissionMode !== 'ask' && (parentPermission?.agent !== agent || parentPermission.mode !== permissionMode))) {
+  const permissionMode =
+    support &&
+    savedChatPermissionMode(
+      support,
+      record.permissionMode ?? record.options?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID]
+    )
+  if (
+    !permissionMode ||
+    (permissionMode !== 'ask' &&
+      (parentPermission?.agent !== agent || parentPermission.mode !== permissionMode))
+  ) {
     refuse('The source chat permission mode exceeds or differs from the coordinator permission mode.')
   }
   const reads = await host.journalReads(sessionId)
-  if ((await reads.newestTurn())?.state !== 'completed' || (await reads.pendingSubmissions()).length > 0) {
+  if (
+    (await reads.newestTurn())?.state !== 'completed' ||
+    (await reads.pendingSubmissions()).length > 0
+  ) {
     refuse('Finish the source chat response before starting a forked worker.')
   }
-  const { snapshot } = await reads.operationWindow({ latestTurns: 1, turnShape: true, withoutToolOutput: true })
+  const { snapshot } = await reads.operationWindow({
+    latestTurns: 1,
+    turnShape: true,
+    withoutToolOutput: true
+  })
   const floor = await reads.contextFloor()
-  const { items } = agentSessionCurrentContextRows(snapshot.items, snapshot.submissions, agentSessionContextFloorSequence(floor ?? undefined, snapshot.cursor.epoch))
-  const selected = items.findLast((item) => isRootAgentJournalItem(item) && item.body.kind === 'message' && item.body.role === 'assistant')
+  const { items } = agentSessionCurrentContextRows(
+    snapshot.items,
+    snapshot.submissions,
+    agentSessionContextFloorSequence(floor ?? undefined, snapshot.cursor.epoch)
+  )
+  const selected = items.findLast(
+    (item) =>
+      isRootAgentJournalItem(item) && item.body.kind === 'message' && item.body.role === 'assistant'
+  )
   if (!selected) {
     refuse('The source chat has no completed response in its current context.')
   }
@@ -91,7 +130,11 @@ export async function prepareWorkerForkStart(
       payloadFingerprint: ''
     }
   })
-  if (!admitted.selected.latest || !admitted.selected.checkpoint.settled || admitted.proof.capability === 'portable') {
+  if (
+    !admitted.selected.latest ||
+    !admitted.selected.checkpoint.settled ||
+    admitted.proof.capability === 'portable'
+  ) {
     refuse('The source chat does not have a settled native fork checkpoint.')
   }
   return {

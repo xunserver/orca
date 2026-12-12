@@ -159,6 +159,13 @@ export async function prepareWorkerStart(
   }: Omit<WorkerStartContext, 'orchestrationMutation'>,
   followUp?: WorkerFollowUp
 ) {
+  if (params.forkFrom && (!params.forkSource || orchestrationCaller?.kind === 'peer' || followUp)) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      '--fork-from requires a locally admitted source and cannot be used for a follow-up.',
+      { effectsApplied: false }
+    )
+  }
   if (!isWorkerStartTimeoutWithinTimerLimit(params.timeoutMs)) {
     throw new OrchestrationError(
       'invalid_argument',
