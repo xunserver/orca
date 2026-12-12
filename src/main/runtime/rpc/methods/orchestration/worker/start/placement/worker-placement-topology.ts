@@ -11,6 +11,7 @@ import {
 } from '../../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { CoordinatorChatPermission } from '../worker-chat-permission'
+import type { WorkerForkSource } from '../worker-start-input'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
   agentChatPermissionModes,
@@ -132,6 +133,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
   agent: TuiAgent
   dispatchId: string
   parentPermission: CoordinatorChatPermission | undefined
+  forkSource?: WorkerForkSource
   /** `--model`/`--effort`, matching a new chat picked onto that model; without `--model`, overlays the new-chat seed. */
   launchPreferences?: AgentLaunchPreferences
   effects: WorkerEffect[]
@@ -168,7 +170,7 @@ export async function createStructuredWorkerSessionForWorktree(args: {
     agent: args.agent,
     dispatchId: args.dispatchId,
     person: args.person,
-    ...(options ? { options } : {})
+    ...(args.forkSource ? { forkSource: args.forkSource } : options ? { options } : {})
   })
   args.effects.push({
     kind: 'terminal',

@@ -6,6 +6,8 @@ import type { AgentLaunchSurfaceFactory } from '../../../../../../../agent-launc
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
 import type { CoordinatorChatPermission } from '../worker-chat-permission'
+import type { WorkerStartInput } from '../worker-start-input'
+import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import {
   createExistingWorktreeWorkerTerminal,
   createStructuredWorkerSessionForWorktree,
@@ -21,6 +23,7 @@ type WorkerSurfaceFactoryArgs = {
   db: OrchestrationDb
   dispatchId: string
   taskId: string
+  params?: Pick<WorkerStartInput, 'forkSource'>
   parentPermission?: CoordinatorChatPermission
   launch: { preferences?: AgentLaunchPreferences }
   effects: WorkerEffect[]
@@ -53,6 +56,7 @@ export function workerSurfaceFactory(
         agent,
         dispatchId: args.dispatchId,
         parentPermission: args.parentPermission,
+        ...(args.params?.forkSource ? { forkSource: args.params.forkSource } : {}),
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         effects: args.effects,
         person: workerTabPerson(args.runtime.bots.list(), dispatch, worktreeId)
@@ -65,6 +69,9 @@ export function workerSurfaceFactory(
       }
     },
     createTerminalAgent: async ({ worktreeId }) => {
+      if (args.params?.forkSource) {
+        throw new OrchestrationError('capability_unsupported', '--fork-from requires a structured chat; refusing a fresh terminal worker.')
+      }
       recordSurfaceStage(worktreeId)
       const dispatch = args.db.getDispatchContextById(args.dispatchId)
       const terminal = await createExistingWorktreeWorkerTerminal({

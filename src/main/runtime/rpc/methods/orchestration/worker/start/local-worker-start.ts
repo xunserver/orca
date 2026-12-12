@@ -1,4 +1,5 @@
 import { createLocalWorkerStartDispatch } from './local-worker-start-dispatch'
+import { assertWorkerForkPlacement } from './worker-fork-start'
 import type { RpcCallerScope } from '../../../../callers/rpc-caller-scope'
 import { resolveLocalWorkerStartLaunch } from './launch/worker-opencode-model-preflight'
 import type { OrcaRuntimeService } from '../../../../../orca-runtime'
@@ -133,6 +134,7 @@ export async function startLocalWorker(args: {
   })
   let { mode } = preflight
   const { launch, warning: retryLaunchWarning } = preflight
+  assertWorkerForkPlacement(params.forkSource, resolvedWorktree?.id, mode.mode)
   if (followUp?.retainedChat) {
     await runtime.ensureStructuredAgentSessionHost()
   }
