@@ -46,6 +46,9 @@ import {
 } from '../../../../orchestration/terminal-authority/structured-sessions/structured-worker-identity'
 import type { NewChatTabPerson } from '../../../../../bots/team-share/teammate-rules'
 import { createStructuredAgentSessionForWorktree } from '../../structured-sessions/creation/structured-agent-session-create'
+import type { WorkerForkSource } from '../worker/start/worker-start-input'
+import { agentChatPermissionModes, savedChatPermissionMode } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 
 // The worker's handle, keyed by its root session: a reused worker outlives the Dispatch that created it.
 // Its mail waits on journal edges only while mail is parked, through that mail's own watch.
@@ -139,6 +142,7 @@ export async function createStructuredWorkerSession(args: {
   dispatchId: string
   /** The dispatch's model, effort and inherited chat permission seeds. */
   options?: Readonly<Record<string, string>>
+  forkSource?: WorkerForkSource
   person: NewChatTabPerson
 }): Promise<{
   identity: StructuredWorkerIdentity
@@ -180,6 +184,7 @@ export async function createStructuredWorkerSession(args: {
       worktree: `id:${args.worktreeId}`,
       agent: args.agent,
       person: args.person,
+      ...(args.forkSource ? { forkFrom: { sessionId: args.forkSource.sessionId, throughItemId: args.forkSource.throughItemId } } : {}),
       // Absent, the host seeds the user's saved selection — the same fallback a chat gets.
       ...(args.options ? { options: args.options } : {}),
       // A named model replaces the saved selection so another model's options cannot ride along.
@@ -201,6 +206,13 @@ export async function createStructuredWorkerSession(args: {
         'agent_unconfigured',
         'A structured worker must run on the local execution host outside WSL.'
       )
+    }
+    if (args.forkSource) {
+      const support = agentChatPermissionModes(args.agent)
+      const mode = support && savedChatPermissionMode(support, record.permissionMode ?? record.options?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID])
+      if (!record.forkedFrom || record.providerHandleChain.length === 0 || mode !== args.forkSource.permissionMode) {
+        throw new OrchestrationError('capability_unsupported', 'The worker fork did not preserve its native conversation and approved permission mode; no task was delivered.')
+      }
     }
     const options = await seedListedAntigravityFamily(host, record)
     ensureStructuredWorkerSessionBinding(identity)

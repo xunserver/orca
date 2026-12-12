@@ -34,6 +34,7 @@ export const WorkerStartParams = lazyZodSchema(() =>
       comment: OptionalString,
       setup: z.enum(['run', 'skip', 'inherit']).optional(),
       terminal: OptionalString,
+      forkFrom: OptionalWorkerLaunchPreference,
       agent: OptionalString,
       model: OptionalWorkerLaunchPreference,
       effort: OptionalWorkerLaunchPreference,
@@ -69,6 +70,13 @@ export const WorkerStartParams = lazyZodSchema(() =>
           code: z.ZodIssueCode.custom,
           path: ['spec'],
           message: '--task and --spec are mutually exclusive'
+        })
+      }
+      if (params.forkFrom && (params.terminal || params.on || params.retryOf || params.model || params.effort)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['forkFrom'],
+          message: '--fork-from cannot combine with --terminal, --on, --retry-of, --model or --effort'
         })
       }
       // spec creates a new Task, so retryOf cannot refer to a prior Dispatch for it.

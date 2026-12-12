@@ -34,6 +34,7 @@ type WorkerStartModePlacement = {
   worktree?: string
   model?: string
   effort?: string
+  forkFrom?: string
 }
 
 export function decideWorkerStartMode(args: {
@@ -46,6 +47,7 @@ export function decideWorkerStartMode(args: {
     placement: args.params,
     settings: args.settings,
     chatLineage: args.chatLineage,
+    ...(args.params.forkFrom ? { surface: 'chat' as const } : {}),
     vocabulary: WORKER_START_VOCABULARY
   })
 }

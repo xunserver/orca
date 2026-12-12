@@ -33,6 +33,7 @@ import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
+import { prepareWorkerForkStart } from './start/worker-fork-start'
 
 type WorkerStartContext = Pick<RpcContext, 'runtime' | 'orchestrationMutation' | 'callerScope'> &
   Pick<RpcContext, 'orchestrationCompatibilityEvidence' | 'orchestrationCaller'>
@@ -51,6 +52,7 @@ export const ORCHESTRATION_WORKER_START_METHODS = [
         run: 'run',
         retryOf: 'dispatch',
         terminal: 'worker',
+        forkFrom: 'session',
         adoptTaskId: 'task'
       }
     },
@@ -80,12 +82,13 @@ export async function startWorker(
     startParams.on || startParams.terminal
       ? undefined
       : snapshotCoordinatorChatPermission(orchestrationCaller)
+  const forkParams = await prepareWorkerForkStart(startParams, ctx, parentPermission)
   const checked =
     startParams.origin !== undefined
       ? await checkedWorkerOrigin(startParams.origin, ctx, startFollowUp?.of)
       : undefined
   const prepared = await prepareWorkerStart(
-    checked ? { ...startParams, origin: checked.origin } : startParams,
+    checked ? { ...forkParams, origin: checked.origin } : forkParams,
     ctx,
     startFollowUp
   )
